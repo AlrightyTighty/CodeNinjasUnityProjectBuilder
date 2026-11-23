@@ -3,6 +3,7 @@ Tool that builds unity projects to a visible s3 link so parents are able to see 
 
 ## User Stories
 
+- As a user, I want to log in before I access projects
 - As a user, I want to create new projects through this app, replacing the need for the unity hub.
 - As a user, I want to view projects I have created through this app and open them.
 - As a user, I want to upload changes from projects I have created through this app.
@@ -11,7 +12,6 @@ Tool that builds unity projects to a visible s3 link so parents are able to see 
 - As a user, I want to only view, upload, and download projects that I myself own.
 - As a user, I want to download specific project versions.
 - As a user, I want to choose to build a given project version to a playable link.
-- As a user, while I am waiting for my project to be built, I want to see its queue status.
 - As a user, I want to delete past project builds.
 
 
@@ -62,4 +62,4 @@ When a new object is inserted into the S3 build bucket, we take the prefix and q
 S3 versioned buckets also do not have instant deletion; a deleted item is given a delete marker (soft delete), but still exists and you will be billed for it. We will want to permanently delete these objects
 
 ### Desktop App
-The frontend design doesn't matter too much, go crazy. This application does have to run on windows 11, so no XCode. You guys have creative freedom here.
+We will be using a python library, tkinter, for the frontend design. This is a simple library that you can use to make simple and quick desktop applications without having to worry about the OS API
