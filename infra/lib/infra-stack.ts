@@ -1,15 +1,17 @@
-import * as ec2 from 'aws-cdk-lib/aws-ec2';
-import * as cdk from 'aws-cdk-lib/core';
-import * as autoscaling from 'aws-cdk-lib/aws-autoscaling'
-import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch'
-import { Construct } from 'constructs';
-import * as sqs from 'aws-cdk-lib/aws-sqs';
+import * as ec2 from "aws-cdk-lib/aws-ec2";
+import * as cdk from "aws-cdk-lib/core";
+import * as autoscaling from "aws-cdk-lib/aws-autoscaling";
+import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
+import { Construct } from "constructs";
+import * as sqs from "aws-cdk-lib/aws-sqs";
+import * as apigateway from "aws-cdk-lib/aws-apigateway";
+import * as lambda from "aws-cdk-lib/aws-lambda";
 
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
     super(scope, id, props);
 
-    const vpc: ec2.Vpc = new ec2.Vpc(this, "VPC")
+    const vpc: ec2.Vpc = new ec2.Vpc(this, "VPC");
 
     /////////////////////////////////
     //   Queue for build events    //
@@ -17,7 +19,7 @@ export class InfraStack extends cdk.Stack {
 
     const unityBuildQueue = new sqs.Queue(this, "UnityBuildQueue", {
       visibilityTimeout: cdk.Duration.seconds(120),
-    })
+    });
 
     /////////////////////////////////
     // Server for the unity builds //
@@ -25,10 +27,10 @@ export class InfraStack extends cdk.Stack {
 
     const launchTemplate = new ec2.LaunchTemplate(this, "ServerSpotInstanceTemplate", {
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.C7I, ec2.InstanceSize.XLARGE),
-      machineImage: ec2.MachineImage.latestAmazonLinux2023()
-    })
+      machineImage: ec2.MachineImage.latestAmazonLinux2023(),
+    });
 
-    unityBuildQueue.grantConsumeMessages(launchTemplate)
+    unityBuildQueue.grantConsumeMessages(launchTemplate);
 
     const asg = new autoscaling.AutoScalingGroup(this, "ServerSpotInstanceASG", {
       vpc,
@@ -38,27 +40,36 @@ export class InfraStack extends cdk.Stack {
         launchTemplate,
         instancesDistribution: {
           onDemandPercentageAboveBaseCapacity: 0,
-          spotAllocationStrategy: autoscaling.SpotAllocationStrategy.CAPACITY_OPTIMIZED
-        }
-      }
-    })
+          spotAllocationStrategy: autoscaling.SpotAllocationStrategy.CAPACITY_OPTIMIZED,
+        },
+      },
+      vpcSubnets: {
+        subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
+      },
+    });
 
     const scalingMetric = new cloudwatch.Metric({
       namespace: "AWS/SQS",
       metricName: "ApproximateNumbersOfMessagesVisible",
       dimensionsMap: {
-        QueueName: unityBuildQueue.queueName
-      }
-    })
+        QueueName: unityBuildQueue.queueName,
+      },
+    });
 
     asg.scaleOnMetric("ServerSpotInstanceQueueScaler", {
       metric: scalingMetric,
       scalingSteps: [
-        {lower: 1, change: + 1},
-        {upper: 0, change: - 1}
+        { lower: 1, change: +1 },
+        { upper: 0, change: -1 },
       ],
-      adjustmentType: autoscaling.AdjustmentType.CHANGE_IN_CAPACITY
-    })
+      adjustmentType: autoscaling.AdjustmentType.CHANGE_IN_CAPACITY,
+    });
+
+    /////////////////////////////////
+    //  API job i wanna kms btw    //
+    /////////////////////////////////
+
+    // making da api lambda first b4 putting gateway in front
 
     // The code that defines your stack goes here
 
@@ -66,6 +77,5 @@ export class InfraStack extends cdk.Stack {
     // const queue = new sqs.Queue(this, 'InfraQueue', {
     //   visibilityTimeout: cdk.Duration.seconds(300)
     // });
-    
   }
 }
