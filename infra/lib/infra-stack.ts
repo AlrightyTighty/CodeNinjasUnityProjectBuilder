@@ -4,8 +4,10 @@ import * as autoscaling from "aws-cdk-lib/aws-autoscaling";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { Construct } from "constructs";
 import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as apigateway from "aws-cdk-lib/aws-apigateway";
+import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
 import * as lambda from "aws-cdk-lib/aws-lambda";
+import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import config from "../config";
 
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -70,6 +72,15 @@ export class InfraStack extends cdk.Stack {
     /////////////////////////////////
 
     // making da api lambda first b4 putting gateway in front
+
+    const apiFunction = new NodejsFunction(this, "ApiHandlerFunction", {
+      entry: config.pathToApiEntry,
+      timeout: cdk.Duration.seconds(30),
+    })
+
+    const gateway = new apigateway.HttpApi(this, "HttpApi", {
+      
+    })
 
     // The code that defines your stack goes here
 
