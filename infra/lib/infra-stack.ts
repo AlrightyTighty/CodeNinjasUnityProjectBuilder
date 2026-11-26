@@ -5,7 +5,7 @@ import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { Construct } from "constructs";
 import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
-import * as lambda from "aws-cdk-lib/aws-lambda";
+import * as integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import config from "../config";
 
@@ -76,11 +76,19 @@ export class InfraStack extends cdk.Stack {
     const apiFunction = new NodejsFunction(this, "ApiHandlerFunction", {
       entry: config.pathToApiEntry,
       timeout: cdk.Duration.seconds(30),
-    })
+    });
 
-    const gateway = new apigateway.HttpApi(this, "HttpApi", {
-      
-    })
+    const lambdaApiIntegration = new integrations.HttpLambdaIntegration("ApiLambdaIntegration", apiFunction);
+
+    const api = new apigateway.HttpApi(this, "HttpApi");
+
+    api.addRoutes({
+      path: "/unity-builder",
+      methods: [apigateway.HttpMethod.ANY],
+      integration: lambdaApiIntegration,
+    });
+
+    const tlsCertificate = 
 
     // The code that defines your stack goes here
 
