@@ -1,5 +1,11 @@
+import * as path from 'path' 
+
 const config = {
-  pathToApiEntry: "../api/src/lambda.ts",
+  pathToApiEntry: path.join(__dirname, "../api/lambda.ts"),
+  pathToServerDirectory: path.join(__dirname, "../server"),
+  tlsCertificateArn: "arn:aws:acm:us-east-2:289865616099:certificate/5bf4d93f-b958-4ba7-ad98-075e66845747",
+  domain: "api.codeninjaswestkaty.com",
+  apiRoute: "unity-build"
 };
 
 export default config;

@@ -7,6 +7,10 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
 import * as integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
+import * as acm from "aws-cdk-lib/aws-certificatemanager"
+import * as s3 from "aws-cdk-lib/aws-s3"
+import * as iam from "aws-cdk-lib/aws-iam"
+import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import config from "../config";
 
 export class InfraStack extends cdk.Stack {
@@ -23,9 +27,29 @@ export class InfraStack extends cdk.Stack {
       visibilityTimeout: cdk.Duration.seconds(120),
     });
 
-    /////////////////////////////////
-    // Server for the unity builds //
-    /////////////////////////////////
+    //////////////////////////////////
+    // Server for the unity builds  //
+    //////////////////////////////////
+
+    const serverCodeImage = new DockerImageAsset(this, "UnityBuildServerDockerImage", {
+      directory: config.pathToServerDirectory
+    })
+
+    const buildServerRole = new iam.Role(this, "BuildServerRole", {
+      assumedBy: new iam.ServicePrincipal("ec2.amazonaws.com"),
+      description: "Allows instances to access ECR",
+      managedPolicies: [
+        
+      ]
+    })
+
+    const userData = ec2.UserData.forLinux();
+    userData.addCommands(
+      "sudo dnf update -y",
+      "sudo dnf install -y docker",
+      "sudo systemctl enable --now docker",
+      "sudo usermod -aG docker ec2-user"
+    )
 
     const launchTemplate = new ec2.LaunchTemplate(this, "ServerSpotInstanceTemplate", {
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.C7I, ec2.InstanceSize.XLARGE),
@@ -67,9 +91,9 @@ export class InfraStack extends cdk.Stack {
       adjustmentType: autoscaling.AdjustmentType.CHANGE_IN_CAPACITY,
     });
 
-    /////////////////////////////////
-    //  API job i wanna kms btw    //
-    /////////////////////////////////
+    //////////////////////////////////
+    //   API job i wanna kms btw    //
+    //////////////////////////////////
 
     // making da api lambda first b4 putting gateway in front
 
@@ -80,21 +104,30 @@ export class InfraStack extends cdk.Stack {
 
     const lambdaApiIntegration = new integrations.HttpLambdaIntegration("ApiLambdaIntegration", apiFunction);
 
-    const api = new apigateway.HttpApi(this, "HttpApi");
+    const tlsCertificate = acm.Certificate.fromCertificateArn(this, "CodeNinjasTlsCertificate", config.tlsCertificateArn)
+
+    const unityBuildApiDomain = new apigateway.DomainName(this, "UnityBuildApiDomain", {
+      domainName: config.domain,
+      certificate: tlsCertificate
+    });
+
+    
+    const api = new apigateway.HttpApi(this, "HttpApi", {
+      defaultDomainMapping: {
+        domainName: unityBuildApiDomain
+      }
+    });
 
     api.addRoutes({
-      path: "/unity-builder",
+      path: config.apiRoute,
       methods: [apigateway.HttpMethod.ANY],
       integration: lambdaApiIntegration,
     });
 
-    const tlsCertificate = 
+    //////////////////////////////////
+    //  s3/jobs for ingest/output   //
+    //////////////////////////////////
 
-    // The code that defines your stack goes here
-
-    // example resource
-    // const queue = new sqs.Queue(this, 'InfraQueue', {
-    //   visibilityTimeout: cdk.Duration.seconds(300)
-    // });
+    const ingestionBucket = new s3.Bucket(this, "UnityBuildsIngestionBucket")
   }
 }
