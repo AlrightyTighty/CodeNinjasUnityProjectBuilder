@@ -7,9 +7,10 @@ import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
 import * as integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
-import * as acm from "aws-cdk-lib/aws-certificatemanager"
-import * as s3 from "aws-cdk-lib/aws-s3"
-import * as iam from "aws-cdk-lib/aws-iam"
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
+import * as s3 from "aws-cdk-lib/aws-s3";
+import * as iam from "aws-cdk-lib/aws-iam";
+import * as ssm from "aws-cdk-lib/aws-ssm";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import config from "../config";
 
@@ -32,29 +33,48 @@ export class InfraStack extends cdk.Stack {
     //////////////////////////////////
 
     const serverCodeImage = new DockerImageAsset(this, "UnityBuildServerDockerImage", {
-      directory: config.pathToServerDirectory
-    })
+      directory: config.pathToServerDirectory,
+    });
 
     const buildServerRole = new iam.Role(this, "BuildServerRole", {
       assumedBy: new iam.ServicePrincipal("ec2.amazonaws.com"),
       description: "Allows instances to access ECR",
-      managedPolicies: [
-        
-      ]
-    })
+    });
+
+    const buildUnitySsmParameterArn = (parameterName: string) => `arn:aws:ssm:${cdk.Aws.REGION}:${cdk.Aws.ACCOUNT_ID}:parameter/unity-build/${parameterName}`;
+
+    const unityUsernameArn = buildUnitySsmParameterArn("unity-username");
+    const unityPasswordArn = buildUnitySsmParameterArn("unity-password");
+    const unitySerialArn = buildUnitySsmParameterArn("unity-serial");
+
+    const unityUsernameParameter = ssm.StringParameter.fromStringParameterArn(this, "UnityUsernameParameter", unityUsernameArn);
+    const unityPasswordParameter = ssm.StringParameter.fromStringParameterArn(this, "UnityPasswordParameter", unityPasswordArn);
+    const unitySerialParameter = ssm.StringParameter.fromStringParameterArn(this, "UnitySerialParameter", unitySerialArn);
+
+    serverCodeImage.repository.grantPull(buildServerRole);
 
     const userData = ec2.UserData.forLinux();
+    const registryUrl = `${cdk.Aws.ACCOUNT_ID}.dkr.ecr.${cdk.Aws.REGION}.amazonaws.com`;
+
     userData.addCommands(
       "sudo dnf update -y",
       "sudo dnf install -y docker",
       "sudo systemctl enable --now docker",
-      "sudo usermod -aG docker ec2-user"
-    )
+      "sudo usermod -aG docker ec2-user",
+      `aws ecr get-login-password --region ${cdk.Aws.REGION} | docker login --username AWS --password-stdin ${registryUrl}`,
+      `docker pull ${serverCodeImage.imageUri}`,
+      `docker run -d -p 80:80 ${serverCodeImage.imageUri}`,
+    );
 
     const launchTemplate = new ec2.LaunchTemplate(this, "ServerSpotInstanceTemplate", {
       instanceType: ec2.InstanceType.of(ec2.InstanceClass.C7I, ec2.InstanceSize.XLARGE),
       machineImage: ec2.MachineImage.latestAmazonLinux2023(),
+      userData,
     });
+
+    unityUsernameParameter.grantRead(launchTemplate);
+    unityPasswordParameter.grantRead(launchTemplate);
+    unitySerialParameter.grantRead(launchTemplate);
 
     unityBuildQueue.grantConsumeMessages(launchTemplate);
 
@@ -104,18 +124,17 @@ export class InfraStack extends cdk.Stack {
 
     const lambdaApiIntegration = new integrations.HttpLambdaIntegration("ApiLambdaIntegration", apiFunction);
 
-    const tlsCertificate = acm.Certificate.fromCertificateArn(this, "CodeNinjasTlsCertificate", config.tlsCertificateArn)
+    const tlsCertificate = acm.Certificate.fromCertificateArn(this, "CodeNinjasTlsCertificate", config.tlsCertificateArn);
 
     const unityBuildApiDomain = new apigateway.DomainName(this, "UnityBuildApiDomain", {
       domainName: config.domain,
-      certificate: tlsCertificate
+      certificate: tlsCertificate,
     });
 
-    
     const api = new apigateway.HttpApi(this, "HttpApi", {
       defaultDomainMapping: {
-        domainName: unityBuildApiDomain
-      }
+        domainName: unityBuildApiDomain,
+      },
     });
 
     api.addRoutes({
@@ -128,6 +147,9 @@ export class InfraStack extends cdk.Stack {
     //  s3/jobs for ingest/output   //
     //////////////////////////////////
 
-    const ingestionBucket = new s3.Bucket(this, "UnityBuildsIngestionBucket")
+    const ingestionBucket = new s3.Bucket(this, "UnityBuildsIngestionBucket");
+    const outputBucket = new s3.Bucket(this, "UnityBuildsOutputBucket");
+
+    outputBucket.grantPublicAccess();
   }
 }
