@@ -4,7 +4,7 @@ import * as autoscaling from "aws-cdk-lib/aws-autoscaling";
 import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import { Construct } from "constructs";
 import * as sqs from "aws-cdk-lib/aws-sqs";
-import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
+import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
 import * as integrations from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { NodejsFunction } from "aws-cdk-lib/aws-lambda-nodejs";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
@@ -13,6 +13,8 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as ssm from "aws-cdk-lib/aws-ssm";
 import { DockerImageAsset } from "aws-cdk-lib/aws-ecr-assets";
 import config from "../config";
+import * as s3n from "aws-cdk-lib/aws-s3-notifications";
+import * as dynamodb from "aws-cdk-lib/aws-dynamodb"
 
 export class InfraStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props?: cdk.StackProps) {
@@ -112,7 +114,7 @@ export class InfraStack extends cdk.Stack {
     });
 
     //////////////////////////////////
-    //   API job i wanna kms btw    //
+    //            API job           //
     //////////////////////////////////
 
     // making da api lambda first b4 putting gateway in front
@@ -126,30 +128,63 @@ export class InfraStack extends cdk.Stack {
 
     const tlsCertificate = acm.Certificate.fromCertificateArn(this, "CodeNinjasTlsCertificate", config.tlsCertificateArn);
 
-    const unityBuildApiDomain = new apigateway.DomainName(this, "UnityBuildApiDomain", {
-      domainName: config.domain,
-      certificate: tlsCertificate,
-    });
-
-    const api = new apigateway.HttpApi(this, "HttpApi", {
-      defaultDomainMapping: {
-        domainName: unityBuildApiDomain,
-      },
-    });
+    const api = new apigwv2.HttpApi(this, "HttpApi");
 
     api.addRoutes({
       path: config.apiRoute,
-      methods: [apigateway.HttpMethod.ANY],
+      methods: [apigwv2.HttpMethod.ANY],
       integration: lambdaApiIntegration,
     });
+
+    new apigwv2.CfnApiMapping(this, "API Domain Mapping", {
+      domainName: config.domain,
+      apiId: api.apiId,
+      stage: '$default',
+      apiMappingKey: config.apiRoute
+    })
 
     //////////////////////////////////
     //  s3/jobs for ingest/output   //
     //////////////////////////////////
 
     const ingestionBucket = new s3.Bucket(this, "UnityBuildsIngestionBucket");
-    const outputBucket = new s3.Bucket(this, "UnityBuildsOutputBucket");
+    const outputBucket = new s3.Bucket(this, "UnityBuildsOutputBucket", {
+      websiteIndexDocument: "index.html"
+    });
 
     outputBucket.grantPublicAccess();
+
+    const onFileIngestedLambda = new NodejsFunction(this, "FileIngestionJobFunction", {
+      entry: config.pathToIngestionJobEntry
+    })
+
+    ingestionBucket.grantRead(onFileIngestedLambda)
+
+    ingestionBucket.addEventNotification(s3.EventType.OBJECT_CREATED_POST, new s3n.LambdaDestination(onFileIngestedLambda))
+  
+    //////////////////////////////////
+    //        Dynamodb table        //
+    //////////////////////////////////
+
+    // Access Pattern:
+    // PK NINJA#<first.last>
+    // SK BUILD#build_id
+    // (check shared/models.ts for item data)
+    
+    const dbTable = new dynamodb.Table(this, "DatabaseTable", {
+      partitionKey: {
+        name: "pk1",
+        type: dynamodb.AttributeType.STRING
+      },
+      sortKey: {
+        name: "sk1",
+        type: dynamodb.AttributeType.STRING
+      }
+    });
+
+    dbTable.grantReadWriteData(onFileIngestedLambda)
+    dbTable.grantReadWriteData(launchTemplate)
+
+
   }
 }
