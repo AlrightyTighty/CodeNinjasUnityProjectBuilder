@@ -66,6 +66,7 @@ export class InfraStack extends cdk.Stack {
       }
     });
 
+
     //////////////////////////////////
     // Server for the unity builds  //
     //////////////////////////////////
@@ -197,6 +198,10 @@ export class InfraStack extends cdk.Stack {
       stage: '$default',
       apiMappingKey: config.apiDomainMappingKey
     })
+
+    //////////////////////////////////
+    //        Ingestion Job         //
+    //////////////////////////////////
 
     const onFileIngestedLambda = new NodejsFunction(this, "FileIngestionJobFunction", {
       entry: config.pathToIngestionJobEntry,

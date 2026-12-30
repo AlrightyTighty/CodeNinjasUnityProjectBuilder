@@ -9,32 +9,32 @@ We will be using **TypeScript**, a statically-typed superset of JavaScript. This
  
 All of the directories are set up. To do development, you need to cd into the directory and then run `npm i`. This will download all of the necessary dependencies as defined in each package.json. For example, running `cd api`, then `npm i` will download all of the dependencies for working on the API.
 
-When you're ready to test, run `npm run dev` or `npm run start` depending on the project (you can see which specific script you use in your directory's package.json)
+You will not be testing most of this code, given that it's meant to run on the cloud and setting up mocks would make the code more complicated. Instead, when you have finished working, send me a message 
 
-## API
-The API acts as the entrypoint for the app. When a user wants to do anything that requires interacting with our resources, it asks the API to do it. Providing direct access to build storage, our database, or our servers is bad because it allows a malicious user to directly access our infrastructure. The API enforces things like authentication, authorization, business rules, and rate limits.
+## Jobs
 
-The API is based on a TypeScript-native framework called fastify. Fastify is a framework for creating quick and fast API's with high configurability and middleware pipelines. You can learn more about how to create a route in `api/src/routes/README/md`.
+The architecture has simplified and there is only one job now: the ingestion job.
 
-You can resource how to make a REST API [here:](https://www.geeksforgeeks.org/node-js/rest-api-introduction)
+The point of this job is to handle what happens when the user uploads a file. The job, like everything else, is written in Typescript. For simplicity's sake, we will couple our code to infrastructure; that means you should write your code **as if it will run on the cloud**. Typically, in software engineering, you write your code againsts mocks and then swap in the real services at deploy time. This requires a lot of disicipline and software engineering knowledge, and I want to keep learning simple.
 
-The API needs a few routes. Each route will have username and password passed in cookies (this isn't generally best practice, but more advanced authentication like JWT's or sessions are out of scope for this project):
+You will likely need `@aws-sdk/client-s3`, `@aws-sdk/client-sqs`, `@aws-sdk/client-ec2`, `@aws-sdk/client-lambda` to interface with the necessary AWS resources. You can look up the documentation for all of these modules online.
 
-The passed cookies are "username", which holds the ninja's first.last, "parent1Name", which holds the ninja's first parent name
+This job will be invoked by the S3 Object Created EventBridge notification. Here you can find information of what the event's payload looks like: [link](https://docs.aws.amazon.com/AmazonS3/latest/userguide/ev-events.html#:~:text=to%20Amazon%20EventBridge.-,Object%20created,-%7B%0A%20%20%22version%22)
 
-`GET unity-build/user/me/projects` - Gets all projects
-`POST unity-build/user/me/projects` - Creates a new project
-```ts
-// body
-{
-    projectName: string,
-    fileName: string,
-    fileSizeInBytes: number,
-}
-```
-`POST unity-build/user/me/projects` - Edit an existing project
-```ts
-// body
-{
-    project
-}
+This code will be executing within the context of a lambda function. A lambda function is a small piece of code that runs, assumes a role in AWS, does its job, and then its environment is torn down. This makes it very good for simple jobs like this one. A lambda has an entrypoint, which by default is a function with the definition `handler(event, context)`. You define this function and write the code that will run inside it. Once this function exits, the lambda will be torn down, and the next job will run on a fresh version of the lambda.
+
+I have left comments in the file to describe the step-by-step process of what the handler should do. Read it in `ingestion-lambda`
+
+### Helpful docs
+
+**Start here**
+- [How to use promises (async/await)](https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS/Promises): read the "async and await" section
+- [Working with JSON](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON): for turning your message into a string
+
+**For the handler**
+- [Lambda handlers in Node.js](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html)
+- [SQS SendMessage example](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/example_sqs_SendMessage_section.html): find the "SDK for JavaScript (v3)" example
+
+**Optional**
+- [SQS client reference](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/clients/client-sqs/modules.html): every command and type
+- [DynamoDB document client](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/migrate-dynamodb-doc-client.html): how the provided save helper works

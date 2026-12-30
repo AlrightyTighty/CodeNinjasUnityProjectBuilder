@@ -8,6 +8,8 @@ export const BuildState = {
 export type BuildState = (typeof BuildState)[keyof typeof BuildState]
 
 export interface Build {
+    pk1: string,
+    sk1: string,
     ninjaLogin: string,
     buildId: string,
     zipKey: string,
