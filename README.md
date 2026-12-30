@@ -38,3 +38,19 @@ I have left comments in the file to describe the step-by-step process of what th
 **Optional**
 - [SQS client reference](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/clients/client-sqs/modules.html): every command and type
 - [DynamoDB document client](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/migrate-dynamodb-doc-client.html): how the provided save helper works
+
+## Git Basics
+
+Git is the most popular version control software in the world. It's free and open source and the gold standard.
+
+Git sees changes in the forms of commits. A commit is a named group of changes. Your codebase's history is tracked as a series of chronological commits.
+
+To commit something, first you must track it. You do this through `git add (pathspec)`. If you want to track everything you've done so far, use `git add .` while in the directory you're working on.
+
+Once your changes are tracked, you create a commit for those changes by doing `git commit -m "message"`.
+
+We are using GitHub, a platform that lets you store git repositories for free. To get your commit onto github, you have to push it there. `git push`
+
+To make sure we do not overwrite each others' work, we will be using branches. Branches serve as parallel copies of the codebase that can be worked on and then merged into the main branch. To create a branch, you will run `git checkout -b branch-name`. To keep things simple, we will all work on one branch with our first name on it. For example, I will use `git checkout -b josh` when working on my code.
+
+Whenever you have finished your code, message me and I will take a look at your branch. If I think your code is sufficient, I will merge it into main.
