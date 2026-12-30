@@ -51,6 +51,6 @@ Once your changes are tracked, you create a commit for those changes by doing `g
 
 We are using GitHub, a platform that lets you store git repositories for free. To get your commit onto github, you have to push it there. `git push`
 
-To make sure we do not overwrite each others' work, we will be using branches. Branches serve as parallel copies of the codebase that can be worked on and then merged into the main branch. To create a branch, you will run `git checkout -b branch-name`. To keep things simple, we will all work on one branch with our first name on it. For example, I will use `git checkout -b josh` when working on my code.
+To make sure we do not overwrite each others' work, we will be using branches. Branches serve as parallel copies of the codebase that can be worked on and then merged into the main branch. To create a branch, you will run `git checkout -b branch-name`. To keep things simple, we will all work on one branch with our first name on it. For example, I will use `git checkout -b josh` when working on my code. When pushing from your new branch for the first time, you need to instruct git that a new branch should also be created on github. You do this by adding `-u origin {branch-name}`. So on my first push, I would run `git push -u origin josh`.
 
 Whenever you have finished your code, message me and I will take a look at your branch. If I think your code is sufficient, I will merge it into main.
