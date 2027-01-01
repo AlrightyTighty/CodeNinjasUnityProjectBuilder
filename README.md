@@ -1,4 +1,5 @@
 # CodeNinjasUnityProjectBuilder
+
 Tool that builds unity projects to a visible s3 link so parents are able to see their kids' progress.
 
 ## General Requirements
@@ -6,10 +7,10 @@ Tool that builds unity projects to a visible s3 link so parents are able to see 
 Every single part of the project uses nodejs. NodeJs is a runtime environment for JavaScript, the language that runs in your browser. NodeJs allows JavaScript to be ran outside of a browser and provides the ability to connect directly to the operating system. You must install node and npm. [You can find the download here](https://nodejs.org/en/download). This website provides a good reference for the tool as well.
 
 We will be using **TypeScript**, a statically-typed superset of JavaScript. This allows you to catch mistakes early by virtue of the compiler. You can reference typescript [here](https://www.typescriptlang.org/docs/), you do not need to install anything extra.
- 
+
 All of the directories are set up. To do development, you need to cd into the directory and then run `npm i`. This will download all of the necessary dependencies as defined in each package.json. For example, running `cd api`, then `npm i` will download all of the dependencies for working on the API.
 
-You will not be testing most of this code, given that it's meant to run on the cloud and setting up mocks would make the code more complicated. Instead, when you have finished working, send me a message 
+To test if your code is sufficient before asking for a code review, you can run the tests I have left for you. To do this, run `npx vitest` after having installed the packages in your directory. This will run tests I wrote for you: some of them have to do with the helper function that I wrote, the others are currently failing. Once you have written the correct solution, all of the tests should pass. (This is known as red-green development, where we write tests that fail and then write the code to make them succeed. It's very good for making sure that written code matches expectations, and it ensures that our mental model can't drift as we implement!)
 
 ## Jobs
 
@@ -28,14 +29,17 @@ I have left comments in the file to describe the step-by-step process of what th
 ### Helpful docs
 
 **Start here**
+
 - [How to use promises (async/await)](https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Async_JS/Promises): read the "async and await" section
 - [Working with JSON](https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/JSON): for turning your message into a string
 
 **For the handler**
+
 - [Lambda handlers in Node.js](https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html)
 - [SQS SendMessage example](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/example_sqs_SendMessage_section.html): find the "SDK for JavaScript (v3)" example
 
 **Optional**
+
 - [SQS client reference](https://docs.aws.amazon.com/AWSJavaScriptSDK/v3/latest/clients/client-sqs/modules.html): every command and type
 - [DynamoDB document client](https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/migrate-dynamodb-doc-client.html): how the provided save helper works
 
